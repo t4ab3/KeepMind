@@ -32,14 +32,13 @@ interface Settings {
   showRelations: boolean
   showOrphans: boolean
   group: boolean
-  colorByProject: boolean
   labels: boolean
   depth: number
   hidden: string[]
 }
 const SKEY = 'keepmind.graph2'
 // folders are hubs: every note hangs off its folder, so projects read as clusters of spokes
-const defaults: Settings = { showFolders: true, showTree: true, showLinks: true, showRelations: true, showOrphans: true, group: false, colorByProject: false, labels: true, depth: 1, hidden: [] }
+const defaults: Settings = { showFolders: true, showTree: true, showLinks: true, showRelations: true, showOrphans: true, group: false, labels: true, depth: 1, hidden: [] }
 const loadSettings = (): Settings => {
   try {
     return { ...defaults, ...JSON.parse(localStorage.getItem(SKEY) || '{}') }
@@ -229,11 +228,11 @@ export function GraphView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [theme])
 
+  const hoverColor = (hover && data.nodes.find((n) => n.id === hover)?.color) || css.accent
   const focus = hover ? new Set([hover, ...(neighbors.get(hover) ?? [])]) : matches
   const radius = (n: GNode) => 3.5 + Math.sqrt(n.deg) * 1.6
   const [, setIconsLoaded] = useState(0)
   const iconsLoaded = () => setIconsLoaded((x) => x + 1)
-  const nodeColor = (n: GNode) => (st.colorByProject ? n.color : css.accent)
 
   const goTo = (nid: string) => {
     const n = data.nodes.find((x) => x.id === nid)
@@ -275,7 +274,7 @@ export function GraphView() {
           onNodeClick={(n, e) => openTarget(n.id, e.metaKey || e.ctrlKey)}
           onNodeRightClick={(n, e) => openMenu(e, nodeMenu(n.id))}
           linkColor={(l) => {
-            if (hover) return id(l.source) === hover || id(l.target) === hover ? css.accent : 'rgba(128,128,128,0.05)'
+            if (hover) return id(l.source) === hover || id(l.target) === hover ? hoverColor : 'rgba(128,128,128,0.05)'
             if (matches) return matches.has(id(l.source)) && matches.has(id(l.target)) ? css.accent : 'rgba(128,128,128,0.05)'
             return css.link
           }}
@@ -292,7 +291,7 @@ export function GraphView() {
             ctx.globalAlpha = dim ? 0.12 : 1
             ctx.beginPath()
             ctx.arc(n.x!, n.y!, r, 0, 2 * Math.PI)
-            ctx.fillStyle = nodeColor(n)
+            ctx.fillStyle = n.color // the folder's colour, as in the sidebar
             ctx.fill()
             // icon only once the point is big enough on screen to read it
             const px = r * scale
@@ -388,7 +387,6 @@ export function GraphView() {
           <Toggle k="showFolders" label="Папки как узлы" />
           <Toggle k="showOrphans" label="Без связей" />
           <Toggle k="labels" label="Подписи" />
-          <Toggle k="colorByProject" label="Цвет по проектам" />
           <Toggle k="group" label="Группировать по проектам" />
           {mode === 'local' && (
             <>
