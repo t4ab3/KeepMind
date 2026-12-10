@@ -5,6 +5,7 @@ import { childrenOf, isInside } from './lib/tree'
 import { docToMarkdown, markdownToDoc, splitFrontmatter } from './lib/markdown'
 import { extractFromDoc, type PMNode } from './lib/doc'
 import { search } from './lib/search'
+import { packLayout } from './lib/pack'
 import { importMarkdown, vaultPaths } from './lib/io'
 
 const titles = (parent: string | null) => childrenOf(useStore.getState().nodes, parent).map((n) => n.title)
@@ -171,5 +172,25 @@ describe('automation api', () => {
 
     await expect(api.write({ path: 'Разработка/KeepMind', markdown: 'x' })).rejects.toThrow('папка')
     expect(api.tree('Разработка').map((n) => n.path)).toEqual(['Разработка/KeepMind', 'Разработка/KeepMind/Журнал'])
+  })
+})
+
+describe('graph circles layout', () => {
+  it('puts pages inside their folder circle and subfolders inside parents', () => {
+    const dev = createNode('folder', null, { title: 'Разработка', open: false })
+    const a = createNode('folder', dev.id, { title: 'A', open: false })
+    const b = createNode('folder', dev.id, { title: 'B', open: false })
+    const pa = ['1', '2', '3'].map((t) => createNode('page', a.id, { title: t, open: false }))
+    const pb = ['1', '2'].map((t) => createNode('page', b.id, { title: t, open: false }))
+    const nodes = useStore.getState().nodes
+    const pages = [...pa, ...pb].map((n) => n.id)
+    const { pos, bubbles, tree } = packLayout(nodes, pages)
+    const bub = (nid: string) => bubbles.find((x) => x.id === nid)!
+    const inside = (p: { x: number; y: number; r?: number }, c: { x: number; y: number; r: number }) => Math.hypot(p.x - c.x, p.y - c.y) + (p.r ?? 0) <= c.r + 1e-6
+    for (const n of pa) expect(inside(pos.get(n.id)!, bub(a.id))).toBe(true)
+    for (const n of pb) expect(inside(pos.get(n.id)!, bub(b.id))).toBe(true)
+    expect(inside(bub(a.id), bub(dev.id)) && inside(bub(b.id), bub(dev.id))).toBe(true)
+    expect(Math.hypot(bub(a.id).x - bub(b.id).x, bub(a.id).y - bub(b.id).y)).toBeGreaterThanOrEqual(bub(a.id).r + bub(b.id).r)
+    expect(tree.length).toBe(3 + 1) // ring of 3 in A, one line in B
   })
 })

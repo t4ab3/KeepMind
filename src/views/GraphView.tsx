@@ -3,6 +3,7 @@ import ForceGraph2D, { type ForceGraphMethods, type LinkObject, type NodeObject 
 import { Crosshair, Globe, Maximize, Minus, Plus, Search, SlidersHorizontal } from 'lucide-react'
 import { openTarget, useStore } from '../store'
 import { colorOf, displayTitle, rootOf } from '../lib/tree'
+import { packLayout, type Bubble } from '../lib/pack'
 import { openMenu, pickNode } from '../ui'
 import { nodeMenu } from '../components/nodeMenu'
 
@@ -17,6 +18,11 @@ interface GNode {
   y?: number
   vx?: number
   vy?: number
+  fx?: number
+  fy?: number
+  /** circles layout: label direction, away from the folder's centre */
+  ldx?: number
+  ldy?: number
 }
 interface GLink {
   source: string | GNode
@@ -25,6 +31,7 @@ interface GLink {
 }
 
 interface Settings {
+  layout: 'circles' | 'force'
   showFolders: boolean
   showTree: boolean
   showLinks: boolean
@@ -36,7 +43,7 @@ interface Settings {
   hidden: string[]
 }
 const SKEY = 'keepmind.graph'
-const defaults: Settings = { showFolders: false, showTree: true, showLinks: true, showRelations: true, showOrphans: true, group: true, labels: true, depth: 1, hidden: [] }
+const defaults: Settings = { layout: 'circles', showFolders: false, showTree: true, showLinks: true, showRelations: true, showOrphans: true, group: true, labels: true, depth: 1, hidden: [] }
 const loadSettings = (): Settings => {
   try {
     return { ...defaults, ...JSON.parse(localStorage.getItem(SKEY) || '{}') }
@@ -49,6 +56,7 @@ const loadSettings = (): Settings => {
 const positions = new Map<string, { x: number; y: number }>()
 
 const id = (x: string | GNode) => (typeof x === 'string' ? x : x.id)
+
 
 export function GraphView() {
   const nodes = useStore((s) => s.nodes)
@@ -89,11 +97,12 @@ export function GraphView() {
     return [...roots.values()].sort((a, b) => b.count - a.count)
   }, [nodes])
 
+  const circles = st.layout === 'circles'
   const data = useMemo(() => {
     const hidden = new Set(st.hidden)
     const gnodes = new Map<string, GNode>()
     for (const n of Object.values(nodes)) {
-      if (n.deletedAt || (n.kind === 'folder' && !st.showFolders)) continue
+      if (n.deletedAt || (n.kind === 'folder' && (circles || !st.showFolders))) continue
       const group = rootOf(nodes, n.id).id
       if (hidden.has(group)) continue
       const p = positions.get(n.id)
@@ -112,7 +121,7 @@ export function GraphView() {
       const n = nodes[g.id]
       if (st.showLinks) n.links.forEach((t) => add(g.id, t, 'link'))
       if (st.showRelations) n.relations.forEach((t) => add(g.id, t, 'rel'))
-      if (st.showTree) {
+      if (st.showTree && !circles) {
         // connect to the nearest visible ancestor so hiding folders keeps the structure readable
         let p = n.parentId
         while (p && nodes[p] && !gnodes.has(p)) p = nodes[p].parentId
@@ -137,6 +146,19 @@ export function GraphView() {
       }
     }
     let list = [...gnodes.values()].filter((g) => !keep || keep.has(g.id))
+    let bubbles: Bubble[] = []
+    if (circles) {
+      const lay = packLayout(nodes, list.map((g) => g.id))
+      bubbles = lay.bubbles
+      for (const g of list) {
+        const p = lay.pos.get(g.id)!
+        g.x = g.fx = p.x
+        g.y = g.fy = p.y
+        g.ldx = p.dx
+        g.ldy = p.dy
+      }
+      if (st.showTree) lay.tree.forEach(([a, b]) => add(a, b, 'tree'))
+    }
     const visible = new Set(list.map((g) => g.id))
     const ls = links.filter((l) => visible.has(id(l.source)) && visible.has(id(l.target)))
     for (const l of ls) {
@@ -144,8 +166,8 @@ export function GraphView() {
       gnodes.get(id(l.target))!.deg++
     }
     if (!st.showOrphans) list = list.filter((g) => g.deg > 0 || g.id === localCenter)
-    return { nodes: list, links: ls }
-  }, [nodes, st, mode, localCenter])
+    return { nodes: list, links: ls, bubbles }
+  }, [nodes, st, mode, localCenter, circles])
 
   const neighbors = useMemo(() => {
     const m = new Map<string, Set<string>>()
@@ -169,7 +191,7 @@ export function GraphView() {
   useEffect(() => {
     const g = fg.current
     if (!g) return
-    if (st.group) {
+    if (st.group && !circles) {
       let ns: GNode[] = []
       const force = (alpha: number) => {
         const c = new Map<string, { x: number; y: number; n: number }>()
@@ -190,7 +212,7 @@ export function GraphView() {
       g.d3Force('cluster', force as never)
     } else g.d3Force('cluster', null as never)
     g.d3ReheatSimulation()
-  }, [st.group, data])
+  }, [st.group, data, circles])
 
   const css = useMemo(() => {
     const s = getComputedStyle(document.documentElement)
@@ -199,7 +221,29 @@ export function GraphView() {
   }, [theme])
 
   const focus = hover ? new Set([hover, ...(neighbors.get(hover) ?? [])]) : matches
-  const radius = (n: GNode) => 3 + Math.sqrt(n.deg) * 2.2 + (n.kind === 'folder' ? 2 : 0)
+  const radius = (n: GNode) => (circles ? 4 + Math.sqrt(n.deg) * 1.2 : 3 + Math.sqrt(n.deg) * 2.2 + (n.kind === 'folder' ? 2 : 0))
+  const bubbleAt = (x: number, y: number) => {
+    let hit: Bubble | null = null
+    for (const b of data.bubbles) if ((x - b.x) ** 2 + (y - b.y) ** 2 <= b.r * b.r && (!hit || b.depth > hit.depth)) hit = b
+    return hit
+  }
+  // zoomToFit only knows the points; the circles are larger, and the toolbar covers the top
+  const fitAll = () => {
+    const g = fg.current
+    if (!g || !data.nodes.length) return
+    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
+    for (const b of data.bubbles) [x0, y0, x1, y1] = [Math.min(x0, b.x - b.r), Math.min(y0, b.y - b.r), Math.max(x1, b.x + b.r), Math.max(y1, b.y + b.r)]
+    for (const n of data.nodes) [x0, y0, x1, y1] = [Math.min(x0, n.x! - 80), Math.min(y0, n.y! - 20), Math.max(x1, n.x! + 80), Math.max(y1, n.y! + 30)]
+    const top = 70
+    const k = Math.min(size.w / (x1 - x0 + 40), (size.h - top) / (y1 - y0 + 60))
+    g.zoom(k, 400)
+    g.centerAt((x0 + x1) / 2, (y0 + y1) / 2 - top / 2 / k - 10 / k, 400)
+  }
+  const fromEvent = (e: MouseEvent) => {
+    const r = box.current!.getBoundingClientRect()
+    const p = fg.current!.screen2GraphCoords(e.clientX - r.left, e.clientY - r.top)
+    return bubbleAt(p.x, p.y)
+  }
 
   const goTo = (nid: string) => {
     const n = data.nodes.find((x) => x.id === nid)
@@ -227,9 +271,47 @@ export function GraphView() {
           backgroundColor="rgba(0,0,0,0)"
           nodeId="id"
           nodeLabel={() => ''}
-          cooldownTicks={200}
+          cooldownTicks={circles ? 1 : 200}
           d3VelocityDecay={0.3}
-          onEngineStop={() => data.nodes.forEach((n) => n.x !== undefined && positions.set(n.id, { x: n.x, y: n.y! }))}
+          enableNodeDrag={!circles}
+          onEngineStop={() => {
+            if (circles) fitAll()
+            else data.nodes.forEach((n) => n.x !== undefined && positions.set(n.id, { x: n.x, y: n.y! }))
+          }}
+          onBackgroundClick={(e) => {
+            const b = circles && fromEvent(e)
+            if (b) openTarget(b.id, e.metaKey || e.ctrlKey)
+          }}
+          onBackgroundRightClick={(e) => {
+            const b = circles && fromEvent(e)
+            if (b) openMenu(e, nodeMenu(b.id))
+          }}
+          onRenderFramePre={(ctx, scale) => {
+            for (const b of data.bubbles) {
+              ctx.beginPath()
+              ctx.arc(b.x, b.y, b.r, 0, 2 * Math.PI)
+              ctx.globalAlpha = b.folder ? 0.07 : 0.04
+              ctx.fillStyle = b.color
+              ctx.fill()
+              ctx.globalAlpha = b.folder ? 0.55 : 0.25
+              ctx.lineWidth = (b.folder ? 1.4 : 1) / scale
+              ctx.setLineDash(b.folder ? [] : [3 / scale, 3 / scale])
+              ctx.strokeStyle = b.color
+              ctx.stroke()
+              ctx.setLineDash([])
+              if (b.folder && st.labels) {
+                const fs = Math.min(Math.max(12 / scale, b.r * 0.09), b.r * 0.22)
+                ctx.globalAlpha = 0.9
+                ctx.font = `600 ${fs}px Inter, system-ui, sans-serif`
+                ctx.textAlign = 'center'
+                ctx.textBaseline = 'bottom'
+                ctx.fillStyle = b.color
+                const t = b.title.length > 40 ? b.title.slice(0, 38) + '…' : b.title
+                ctx.fillText(t, b.x, b.y - b.r - 3 / scale)
+              }
+            }
+            ctx.globalAlpha = 1
+          }}
           onNodeDragEnd={(n) => positions.set(n.id, { x: n.x!, y: n.y! })}
           onNodeHover={(n) => {
             setHover(n?.id ?? null)
@@ -242,8 +324,8 @@ export function GraphView() {
             if (!on) return 'rgba(128,128,128,0.06)'
             return l.type === 'rel' ? css.accent : css.link
           }}
-          linkWidth={(l) => (hover && (id(l.source) === hover || id(l.target) === hover) ? 2 : l.type === 'tree' ? 0.6 : 1.1)}
-          linkLineDash={(l) => (l.type === 'tree' ? [2, 3] : null)}
+          linkWidth={(l) => (hover && (id(l.source) === hover || id(l.target) === hover) ? 2 : l.type === 'tree' && !circles ? 0.6 : 1.1)}
+          linkLineDash={(l) => (l.type === 'tree' && !circles ? [2, 3] : null)}
           nodePointerAreaPaint={(n, color, ctx) => {
             ctx.fillStyle = color
             ctx.beginPath()
@@ -268,11 +350,20 @@ export function GraphView() {
             if (show && !dim) {
               const fs = Math.max(11 / scale, 2)
               ctx.font = `${hover === n.id ? 600 : 400} ${fs}px Inter, system-ui, sans-serif`
-              ctx.textAlign = 'center'
-              ctx.textBaseline = 'top'
               ctx.fillStyle = css.text
               const t = n.title.length > 40 ? n.title.slice(0, 38) + '…' : n.title
-              ctx.fillText(t, n.x!, n.y! + r + 2 / scale)
+              const gap = r + 3 / scale
+              const side = n.ldx !== undefined && Math.abs(n.ldx) > 0.5
+              if (side) {
+                ctx.textAlign = n.ldx! > 0 ? 'left' : 'right'
+                ctx.textBaseline = 'middle'
+                ctx.fillText(t, n.x! + Math.sign(n.ldx!) * gap, n.y!)
+              } else {
+                const up = (n.ldy ?? 1) < 0
+                ctx.textAlign = 'center'
+                ctx.textBaseline = up ? 'bottom' : 'top'
+                ctx.fillText(t, n.x!, n.y! + (up ? -gap : gap))
+              }
             }
             ctx.globalAlpha = 1
           }}
@@ -319,7 +410,7 @@ export function GraphView() {
           <button className="icon-btn" title="Отдалить" onClick={() => fg.current?.zoom(fg.current.zoom() / 1.4, 300)}>
             <Minus size={15} />
           </button>
-          <button className="icon-btn" title="Показать всё" onClick={() => fg.current?.zoomToFit(500, 60)}>
+          <button className="icon-btn" title="Показать всё" onClick={() => (circles ? fitAll() : fg.current?.zoomToFit(500, 60))}>
             <Maximize size={15} />
           </button>
           <button className={'icon-btn' + (panel ? ' on' : '')} title="Фильтры" onClick={() => setPanel(!panel)}>
@@ -333,12 +424,21 @@ export function GraphView() {
           <div className="gp-title">Связи</div>
           <Toggle k="showLinks" label="Ссылки из текста" />
           <Toggle k="showRelations" label="Ручные связи" />
-          <Toggle k="showTree" label="Вложенность (пунктир)" />
+          <Toggle k="showTree" label={circles ? 'Заметки внутри папки' : 'Вложенность (пунктир)'} />
+          <div className="gp-title">Вид</div>
+          <div className="seg">
+            <button className={circles ? 'on' : ''} onClick={() => set({ layout: 'circles' })}>
+              Круги
+            </button>
+            <button className={!circles ? 'on' : ''} onClick={() => set({ layout: 'force' })}>
+              Свободный
+            </button>
+          </div>
           <div className="gp-title">Узлы</div>
-          <Toggle k="showFolders" label="Папки (квадраты)" />
+          {!circles && <Toggle k="showFolders" label="Папки (квадраты)" />}
           <Toggle k="showOrphans" label="Без связей" />
           <Toggle k="labels" label="Подписи" />
-          <Toggle k="group" label="Группировать по проектам" />
+          {!circles && <Toggle k="group" label="Группировать по проектам" />}
           {mode === 'local' && (
             <>
               <div className="gp-title">Глубина: {st.depth}</div>
