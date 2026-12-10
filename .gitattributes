@@ -1,0 +1,4 @@
+# macOS scripts: bash stops on Windows line endings
+*.command text eol=lf
+*.sh text eol=lf
+skill/keepmind/km text eol=lf

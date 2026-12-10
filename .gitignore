@@ -1,0 +1,8 @@
+node_modules/
+dist/
+release/
+# Node.js downloaded by install.command
+/tools/
+.claude/
+.DS_Store
+*.zip

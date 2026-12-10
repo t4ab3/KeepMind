@@ -1,0 +1,7 @@
+#!/bin/bash
+# km — command line for the KeepMind app. Runs km.cjs with the Node.js built into KeepMind.app,
+# so nothing else (Python, Node.js) has to be installed.
+APP="${KEEPMIND_APP:-/Applications/KeepMind.app}"
+[ -d "$APP" ] || APP="$HOME/Applications/KeepMind.app"
+[ -x "$APP/Contents/MacOS/KeepMind" ] || { echo "KeepMind не установлен: нет $APP. Запустите install.command из репозитория KeepMind." >&2; exit 1; }
+ELECTRON_RUN_AS_NODE=1 exec "$APP/Contents/MacOS/KeepMind" "$(cd "$(dirname "$0")" && pwd)/km.cjs" "$@"

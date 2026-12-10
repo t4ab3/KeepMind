@@ -1,0 +1,73 @@
+{
+  "name": "keepmind",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "app": "vite build && electron .",
+    "dist:mac": "bash scripts/build-mac.sh"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/turndown": "^5.0.6",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "fake-indexeddb": "^6.2.9",
+    "jsdom": "^31.0.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2",
+    "@tiptap/core": "^3.35.2",
+    "@tiptap/extension-code-block-lowlight": "^3.35.2",
+    "@tiptap/extension-collaboration": "^3.35.2",
+    "@tiptap/extension-details": "^3.35.2",
+    "@tiptap/extension-drag-handle": "^3.35.2",
+    "@tiptap/extension-drag-handle-react": "^3.35.2",
+    "@tiptap/extension-highlight": "^3.35.2",
+    "@tiptap/extension-image": "^3.35.2",
+    "@tiptap/extension-list": "^3.35.2",
+    "@tiptap/extension-table": "^3.35.2",
+    "@tiptap/extensions": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
+    "@tiptap/suggestion": "^3.35.2",
+    "@tiptap/y-tiptap": "^3.3.2",
+    "dexie": "^4.4.7",
+    "jszip": "^3.10.2",
+    "lowlight": "^3.3.0",
+    "lucide-react": "^1.89.0",
+    "marked": "^18.4.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-force-graph-2d": "^1.29.3",
+    "turndown": "^7.2.5",
+    "turndown-plugin-gfm": "^1.0.2",
+    "zustand": "^5.1.0"
+  },
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "local.keepmind.app",
+    "productName": "KeepMind",
+    "files": [
+      "dist/**",
+      "electron/**"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": "dir",
+      "icon": "build/icon.png",
+      "identity": null
+    }
+  },
+  "description": "Личная база знаний"
+}
