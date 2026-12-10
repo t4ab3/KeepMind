@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import ForceGraph2D, { type ForceGraphMethods, type LinkObject, type NodeObject } from 'react-force-graph-2d'
-import { Crosshair, Globe, Maximize, Minus, Plus, Search, SlidersHorizontal } from 'lucide-react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { Crosshair, FileText, Folder, Globe, Maximize, Minus, Plus, Search, SlidersHorizontal } from 'lucide-react'
 import { openTarget, useStore } from '../store'
 import { colorOf, displayTitle, rootOf } from '../lib/tree'
 import { openMenu, pickNode } from '../ui'
@@ -51,6 +52,21 @@ const loadSettings = (): Settings => {
 const positions = new Map<string, { x: number; y: number }>()
 
 const id = (x: string | GNode) => (typeof x === 'string' ? x : x.id)
+
+// The sidebar's icons, as images the canvas can draw inside the points.
+const iconCache = new Map<string, HTMLImageElement>()
+function iconImage(kind: 'page' | 'folder', color: string, onLoad: () => void) {
+  const key = kind + color
+  let img = iconCache.get(key)
+  if (!img) {
+    const I = kind === 'folder' ? Folder : FileText
+    img = new Image()
+    img.onload = onLoad
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(renderToStaticMarkup(<I size={48} color={color} strokeWidth={2.4} />))
+    iconCache.set(key, img)
+  }
+  return img
+}
 
 export function GraphView() {
   const nodes = useStore((s) => s.nodes)
@@ -214,7 +230,9 @@ export function GraphView() {
   }, [theme])
 
   const focus = hover ? new Set([hover, ...(neighbors.get(hover) ?? [])]) : matches
-  const radius = (n: GNode) => 2.5 + Math.sqrt(n.deg) * 1.6
+  const radius = (n: GNode) => 3.5 + Math.sqrt(n.deg) * 1.6
+  const [, setIconsLoaded] = useState(0)
+  const iconsLoaded = () => setIconsLoaded((x) => x + 1)
   const nodeColor = (n: GNode) => (st.colorByProject ? n.color : css.accent)
 
   const goTo = (nid: string) => {
@@ -276,6 +294,13 @@ export function GraphView() {
             ctx.arc(n.x!, n.y!, r, 0, 2 * Math.PI)
             ctx.fillStyle = nodeColor(n)
             ctx.fill()
+            // icon only once the point is big enough on screen to read it
+            const px = r * scale
+            if (px >= 6) {
+              const img = iconImage(n.kind, css.bg, iconsLoaded)
+              const sz = r * 1.15
+              if (img.complete) ctx.drawImage(img, n.x! - sz / 2, n.y! - sz / 2, sz, sz)
+            }
             if (hover === n.id) {
               ctx.lineWidth = 1.5 / scale
               ctx.strokeStyle = css.text
