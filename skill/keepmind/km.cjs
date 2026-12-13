@@ -80,9 +80,13 @@ async function main(a) {
       if (rest[i] === '--append') mode = 'append'
       else if (rest[i] === '--tags') tags = (rest[++i] || '').split(',').filter((t) => t.trim())
       else if (rest[i] === '--file') file = rest[++i]
+      // a mistyped flag must not end up in the page title
+      else if (rest[i].startsWith('--')) die(`km write: неизвестный флаг ${rest[i]} (есть --append, --tags, --file)`)
       else p = p === null ? rest[i] : p + ' ' + rest[i]
     }
     if (!p) die('km write: нужен путь')
+    // flags quoted together with the path ("…/Обзор --tags x") would become part of the title
+    if (/\s--\w/.test(p)) die('km write: флаги попали в путь — передайте их отдельно от пути в кавычках')
     const markdown = fs.readFileSync(file ?? 0, 'utf8')
     const r = await call('write', { path: p, markdown, mode, tags })
     return console.log((r.created ? 'создано: ' : 'обновлено: ') + r.path)
