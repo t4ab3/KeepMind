@@ -46,7 +46,14 @@ export function Sidebar() {
       <aside className={'sidebar' + (open ? '' : ' closed')}>
         <div className="sb-head">
           <div className="brand">
-            <span className="brand-dot" />
+            <svg className="brand-mark" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="0.5" y="0.5" width="15" height="15" rx="3.5" />
+              <path d="M5.2 5.2 L10.8 7 L6 11 Z M10.8 7 L11.5 3.8" />
+              <circle cx="5.2" cy="5.2" r="1.7" />
+              <circle cx="10.8" cy="7" r="1.4" />
+              <circle cx="6" cy="11" r="1.3" />
+              <circle cx="11.5" cy="3.8" r="0.9" />
+            </svg>
             KeepMind
           </div>
           <button className="icon-btn" title="Скрыть панель (Cmd/Ctrl+\)" onClick={() => useStore.setState({ sidebarOpen: false })}>
