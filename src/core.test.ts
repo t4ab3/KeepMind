@@ -5,7 +5,8 @@ import { childrenOf, isInside } from './lib/tree'
 import { docToMarkdown, markdownToDoc, splitFrontmatter } from './lib/markdown'
 import { extractFromDoc, type PMNode } from './lib/doc'
 import { search } from './lib/search'
-import { importMarkdown, vaultPaths } from './lib/io'
+import JSZip from 'jszip'
+import { entriesFromFiles, importMarkdown, vaultPaths } from './lib/io'
 
 const titles = (parent: string | null) => childrenOf(useStore.getState().nodes, parent).map((n) => n.title)
 
@@ -146,6 +147,32 @@ describe('markdown', () => {
     const child = childrenOf(nodes, main.id)[0]
     expect(child.title).toBe('Child')
     expect(main.links).toEqual([child.id])
+  })
+
+  it('export names never contain dot-only path segments', () => {
+    const f = createNode('folder', null, { title: '..', open: false })
+    createNode('page', f.id, { title: '.', open: false })
+    const { file } = vaultPaths(useStore.getState().nodes)
+    expect([...file.values()]).toEqual(['-/-.md'])
+  })
+
+  it('zip import drops dot segments and keeps content', async () => {
+    const zip = new JSZip()
+    zip.file('../up.md', '# up')
+    zip.file('Dir/./a.md', 'text')
+    const f = new File([await zip.generateAsync({ type: 'blob' })], 'v.zip')
+    const out = await entriesFromFiles([f])
+    expect(out.map((e) => e.path).sort()).toEqual(['Dir/a.md', 'up.md'])
+    expect(await out.find((e) => e.path === 'up.md')!.file.text()).toBe('# up')
+  })
+
+  it('long whitespace in code survives export and stays fast', () => {
+    const code = 'a' + ' '.repeat(50000) + 'b'
+    const doc: PMNode = { type: 'doc', content: [{ type: 'codeBlock', content: [{ type: 'text', text: code }] }] }
+    const t = performance.now()
+    const md = docToMarkdown(doc, () => null)
+    expect(performance.now() - t).toBeLessThan(1000)
+    expect(md).toContain(code)
   })
 })
 

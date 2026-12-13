@@ -33,7 +33,9 @@ function createWindow() {
     webPreferences: { contextIsolation: true, sandbox: true, spellcheck: true },
   })
   win.once('ready-to-show', () => win.show())
-  win.loadFile(path.join(__dirname, '../dist/index.html'))
+  const indexFile = path.join(__dirname, '../dist/index.html')
+  const indexUrl = require('url').pathToFileURL(indexFile).href
+  win.loadFile(indexFile)
 
   // external links open in the default browser, never inside the app window
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -41,7 +43,8 @@ function createWindow() {
     return { action: 'deny' }
   })
   win.webContents.on('will-navigate', (e, url) => {
-    if (url.startsWith('file://')) return
+    // only the app's own page: any other local file would get the notes' origin and window.__kmApi
+    if (url.split('#')[0] === indexUrl) return
     e.preventDefault()
     if (/^(https?|mailto):/i.test(url)) shell.openExternal(url)
   })
@@ -129,7 +132,7 @@ function startApi() {
     })
   })
   server.listen(0, '127.0.0.1', () => {
-    fs.writeFileSync(API_FILE, JSON.stringify({ port: server.address().port, token }), { mode: 0o600 })
+    fs.writeFileSync(API_FILE, JSON.stringify({ port: server.address().port, token, pid: process.pid }), { mode: 0o600 })
   })
   app.on('will-quit', () => fs.rmSync(API_FILE, { force: true }))
 }

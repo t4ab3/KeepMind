@@ -110,7 +110,10 @@ async function writeToBackupDir(data: Snapshot) {
 
 // ---------- Markdown export ----------
 
-const safeName = (s: string) => (s.trim() || 'Без названия').replace(/[\\/:*?"<>|#^[\]]/g, '-').slice(0, 120)
+const safeName = (s: string) => {
+  const name = (s.trim() || 'Без названия').replace(/[\\/:*?"<>|#^[\]]/g, '-').slice(0, 120)
+  return /^\.+$/.test(name) ? '-' : name // "." and ".." would become path segments in the zip
+}
 
 /** Vault-relative paths: folders and pages with children become directories; a page with children is stored as Dir/Dir.md. */
 export function vaultPaths(nodes: Nodes) {
@@ -254,12 +257,44 @@ async function inlineAssets(md: string, dir: string[], assets: Map<string, Blob>
   return md
 }
 
+const ZIP_MAX_FILES = 20000
+const ZIP_MAX_BYTES = 1024 ** 3
+
+/** Inflates one zip entry, failing as soon as it exceeds `limit` bytes (a zip bomb would otherwise fill memory). */
+function readCapped(z: JSZip.JSZipObject, limit: number): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const chunks: Uint8Array[] = []
+    let size = 0
+    // internalStream exists at runtime but is missing from JSZip's typings
+    const stream = (z as unknown as { internalStream(t: 'uint8array'): JSZip.JSZipStreamHelper<Uint8Array> }).internalStream('uint8array')
+    stream
+      .on('data', (chunk: Uint8Array) => {
+        size += chunk.length
+        if (size > limit) {
+          stream.pause()
+          reject(new Error('Архив распаковывается больше чем в 1 ГБ'))
+        } else chunks.push(chunk)
+      })
+      .on('error', reject)
+      .on('end', () => resolve(new Blob(chunks as BlobPart[])))
+      .resume()
+  })
+}
+
 export async function entriesFromFiles(files: File[]): Promise<{ path: string; file: Blob }[]> {
   const out: { path: string; file: Blob }[] = []
   for (const f of files) {
     if (/\.zip$/i.test(f.name)) {
       const zip = await JSZip.loadAsync(f)
-      for (const z of Object.values(zip.files)) if (!z.dir && !z.name.startsWith('__MACOSX')) out.push({ path: z.name, file: await z.async('blob') })
+      const files = Object.values(zip.files).filter((z) => !z.dir && !z.name.startsWith('__MACOSX'))
+      if (files.length > ZIP_MAX_FILES) throw new Error(`В архиве больше ${ZIP_MAX_FILES} файлов`)
+      let left = ZIP_MAX_BYTES
+      for (const z of files) {
+        const data = await readCapped(z, left)
+        left -= data.size
+        const path = z.name.split('/').filter((seg) => seg && seg !== '.' && seg !== '..').join('/')
+        if (path) out.push({ path, file: data })
+      }
     } else out.push({ path: (f as File & { webkitRelativePath: string }).webkitRelativePath || f.name, file: f })
   }
   return out

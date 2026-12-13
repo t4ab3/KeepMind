@@ -2,6 +2,8 @@
 <html lang="ru">
   <head>
     <meta charset="UTF-8" />
+    <!-- notes may hold remote image links (e.g. from imported Markdown): never fetch them, they would act as tracking beacons -->
+    <meta http-equiv="Content-Security-Policy" content="img-src 'self' data: blob:; object-src 'none'; base-uri 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='9' cy='9' r='5' fill='%238b7cf6'/><circle cx='23' cy='14' r='4' fill='%2360a5fa'/><circle cx='12' cy='24' r='4' fill='%2334d399'/><path d='M9 9L23 14L12 24Z' fill='none' stroke='%23999' stroke-width='1.5'/></svg>" />
     <title>KeepMind</title>

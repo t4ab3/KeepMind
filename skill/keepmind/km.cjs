@@ -18,13 +18,25 @@ const die = (msg) => {
   process.stderr.write(msg + '\n')
   process.exit(1)
 }
+// KeepMind runs as this user, so a pid we cannot signal (EPERM) is someone else's
+const alive = (pid) => {
+  try {
+    return Number.isInteger(pid) && process.kill(pid, 0)
+  } catch {
+    return false
+  }
+}
+const readCfg = () => {
+  try {
+    const c = JSON.parse(fs.readFileSync(API_FILE, 'utf8'))
+    return alive(c.pid) ? c : undefined
+  } catch {}
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 async function call(method, arg, launched = false) {
-  let cfg
-  try {
-    cfg = JSON.parse(fs.readFileSync(API_FILE, 'utf8'))
-  } catch {}
+  // a crash leaves api.json behind; then anything listening on that port would get the token and our data
+  const cfg = readCfg()
   let res
   if (cfg) {
     try {
@@ -38,13 +50,17 @@ async function call(method, arg, launched = false) {
   if (!res) {
     if (launched) die('KeepMind не отвечает. Откройте программу KeepMind и повторите.')
     try {
-      execFileSync('open', ['-g', '-b', 'local.keepmind.app'])
+      // open passes our environment on: with ELECTRON_RUN_AS_NODE the app would start as plain Node and exit
+      const env = { ...process.env }
+      delete env.ELECTRON_RUN_AS_NODE
+      execFileSync('open', ['-g', '-b', 'local.keepmind.app'], { env })
     } catch {
       die('Не удалось запустить KeepMind.')
     }
     for (let i = 0; i < 40; i++) {
       await sleep(500)
-      if (fs.existsSync(API_FILE) && (!cfg || fs.readFileSync(API_FILE, 'utf8') !== JSON.stringify(cfg))) break
+      const c = readCfg()
+      if (c && c.token !== cfg?.token) break
     }
     return call(method, arg, true)
   }

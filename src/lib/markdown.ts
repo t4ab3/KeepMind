@@ -45,6 +45,8 @@ export function docToMarkdown(doc: PMNode, linkTarget: (id: string) => { path: s
       const text = n.text ?? ''
       return { type: 'text', text: t ? token(text === t.title ? `[[${t.path}]]` : `[[${t.path}|${text}]]`) : text, ...(rest.length ? { marks: rest } : {}) }
     }
+    // long whitespace runs (e.g. in code blocks) make turndown's trailing-whitespace regex quadratic; hide them in tokens
+    if (n.type === 'text' && n.text && /\s{32}/.test(n.text)) return { ...n, text: n.text.replace(/\s{32,}/g, token) }
     return n
   })
   const html = generateHTML(prepared as object, baseExtensions())
