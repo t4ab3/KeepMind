@@ -3,6 +3,8 @@ import { App } from './App'
 import { loadAll } from './store'
 import { startAutoBackup } from './lib/io'
 import './lib/api'
+import '@fontsource/literata/cyrillic-500.css'
+import '@fontsource/literata/latin-500.css'
 import './styles.css'
 
 document.documentElement.dataset.theme = JSON.parse(localStorage.getItem('keepmind.ui') || '{}').theme ?? 'dark'

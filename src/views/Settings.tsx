@@ -239,7 +239,7 @@ export function Settings() {
               </button>
             </div>
           ))}
-          {!backups.length && <div className="empty small">Копий пока нет.</div>}
+          {!backups.length && <div className="empty small">Копий пока нет</div>}
         </div>
       </section>
 

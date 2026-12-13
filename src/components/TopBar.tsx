@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, ChevronRight, PanelLeftOpen, Plus, X } from 'lucide-react'
 import { activeTab, closeTab, navigate, openTarget, useStore, uid } from '../store'
-import { ancestors, displayTitle } from '../lib/tree'
+import { ancestors, colorOf, displayTitle } from '../lib/tree'
 import { openMenu } from '../ui'
 import { nodeMenu } from './nodeMenu'
 import { VIEWS, NodeIcon } from './Sidebar'
@@ -81,6 +81,8 @@ export function Breadcrumbs() {
       <nav className="crumbs" aria-label="Путь">
         {node ? (
           <>
+            {/* the folder's colour, like the spine of an index card */}
+            <span className="spine" style={{ background: colorOf(nodes, node.id) }} />
             {trail.map((a) => (
               <span key={a.id} className="crumb-wrap">
                 <button className="crumb" onClick={(e) => openTarget(a.id, e.metaKey || e.ctrlKey)}>

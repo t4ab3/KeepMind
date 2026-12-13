@@ -12,6 +12,7 @@
     "dist:mac": "bash scripts/build-mac.sh"
   },
   "devDependencies": {
+    "@fontsource/literata": "^5.3.1",
     "@tiptap/core": "^3.35.2",
     "@tiptap/extension-code-block-lowlight": "^3.35.2",
     "@tiptap/extension-collaboration": "^3.35.2",

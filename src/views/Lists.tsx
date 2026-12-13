@@ -51,12 +51,10 @@ export function Dashboard() {
   const changed = [...pages].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 6)
   const favs = all.filter((n) => n.favorite || n.pinned).slice(0, 8)
   const links = pages.reduce((s, n) => s + n.links.length + n.relations.length, 0)
-  const hour = new Date().getHours()
-  const hello = hour < 5 ? 'Доброй ночи' : hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер'
 
   return (
     <div className="page wide">
-      <h1 className="dash-title">{hello}</h1>
+      <h1 className="dash-title">Главная</h1>
       <div className="muted">{new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
 
       <div className="quick-row big">
@@ -66,10 +64,10 @@ export function Dashboard() {
         <button className="btn" onClick={() => createNode('folder', null)}>
           <FolderPlus size={16} /> Новая папка
         </button>
-        <button className="btn" onClick={() => useModals.setState({ search: true })}>
+        <button className="btn ghost" onClick={() => useModals.setState({ search: true })}>
           <Search size={16} /> Поиск <kbd>⌘K</kbd>
         </button>
-        <button className="btn" onClick={() => openTarget('view:graph')}>
+        <button className="btn ghost" onClick={() => openTarget('view:graph')}>
           <Network size={16} /> Карта связей
         </button>
       </div>
@@ -103,7 +101,7 @@ export function Dashboard() {
               Все
             </button>
           </div>
-          {recent.length ? recent.map((n) => <NodeRow key={n.id} node={n} />) : <div className="empty small">Откройте любую заметку — она появится здесь.</div>}
+          {recent.length ? recent.map((n) => <NodeRow key={n.id} node={n} />) : <div className="empty small">Здесь появятся заметки, которые вы открывали</div>}
         </section>
         <section className="panel">
           <div className="panel-head">
@@ -114,13 +112,13 @@ export function Dashboard() {
               Все
             </button>
           </div>
-          {favs.length ? favs.map((n) => <NodeRow key={n.id} node={n} right={n.pinned ? <Pin size={13} /> : <Star size={13} />} />) : <div className="empty small">Отмечайте важное звёздочкой в шапке заметки.</div>}
+          {favs.length ? favs.map((n) => <NodeRow key={n.id} node={n} right={n.pinned ? <Pin size={13} /> : <Star size={13} />} />) : <div className="empty small">Отмечайте важное звёздочкой в шапке заметки</div>}
         </section>
         <section className="panel span2">
           <div className="panel-head">
             <span>Последние изменения</span>
           </div>
-          {changed.length ? changed.map((n) => <NodeRow key={n.id} node={n} />) : <div className="empty small">Пока пусто.</div>}
+          {changed.length ? changed.map((n) => <NodeRow key={n.id} node={n} />) : <div className="empty small">Изменений пока нет</div>}
         </section>
       </div>
     </div>
@@ -245,7 +243,7 @@ export function Favorites() {
       {favs.map((n) => (
         <NodeRow key={n.id} node={n} />
       ))}
-      {!favs.length && <div className="empty small">Нажмите ☆ в шапке заметки или выберите «В избранное» в меню.</div>}
+      {!favs.length && <div className="empty small">Нажмите звёздочку в шапке заметки или выберите «В избранное» в меню</div>}
     </div>
   )
 }
@@ -260,7 +258,7 @@ export function Recent() {
       {l.map((n) => (
         <NodeRow key={n.id} node={n} />
       ))}
-      {!l.length && <div className="empty">История пуста.</div>}
+      {!l.length && <div className="empty">История пуста</div>}
       {l.length > 0 && (
         <button className="btn ghost small" onClick={() => useStore.setState({ recent: [] })}>
           Очистить историю
@@ -319,7 +317,7 @@ export function Trash() {
           />
         )
       })}
-      {!roots.length && <div className="empty">Корзина пуста.</div>}
+      {!roots.length && <div className="empty">Корзина пуста</div>}
     </div>
   )
 }

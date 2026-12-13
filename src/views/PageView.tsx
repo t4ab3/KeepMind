@@ -204,7 +204,7 @@ function ChildPages({ node }: { node: KNode }) {
           ))}
         </div>
       ) : (
-        <div className="empty small">Подтем пока нет. Создайте здесь или наберите «/страница» в тексте.</div>
+        <div className="empty small">Вложенных страниц нет. Создайте здесь или наберите «/страница» в тексте.</div>
       )}
     </section>
   )
