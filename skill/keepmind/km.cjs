@@ -98,9 +98,12 @@ async function main(a) {
       else if (rest[i] === '--file') file = rest[++i]
       // a mistyped flag must not end up in the page title
       else if (rest[i].startsWith('--')) die(`km write: неизвестный флаг ${rest[i]} (есть --append, --tags, --file)`)
-      else p = p === null ? rest[i] : p + ' ' + rest[i]
+      // the text goes on stdin or --file; a second argument used to be glued to the path, and its "/" made folders
+      else if (p === null) p = rest[i]
+      else die('km write: лишний аргумент. Путь — один аргумент в кавычках, текст — через stdin или --file')
     }
     if (!p) die('km write: нужен путь')
+    if (/[\r\n]/.test(p)) die('km write: в пути перенос строки — текст передаётся через stdin или --file, не в пути')
     // flags quoted together with the path ("…/Обзор --tags x") would become part of the title
     if (/\s--\w/.test(p)) die('km write: флаги попали в путь — передайте их отдельно от пути в кавычках')
     const markdown = fs.readFileSync(file ?? 0, 'utf8')
